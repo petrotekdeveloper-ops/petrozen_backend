@@ -2,6 +2,7 @@ const express = require('express');
 const Category = require('../models/Category');
 const SubCategory = require('../models/SubCategory');
 const Product = require('../models/Product');
+const Blog = require('../models/blog');
 const router = express.Router();
 
 function getBaseUrl(req) {
@@ -39,10 +40,11 @@ router.get('/sitemap.xml', async (req, res) => {
   try {
     const baseUrl = getBaseUrl(req).replace(/\/+$/, '');
 
-    const [categories, subcategories, products] = await Promise.all([
+    const [categories, subcategories, products, blogs] = await Promise.all([
       Category.find({ active: true }).sort({ sort: 1, createdAt: 1 }).lean(),
       SubCategory.find({ active: true }).sort({ sort: 1, createdAt: 1 }).lean(),
       Product.find({ active: true }).sort({ sort: 1, createdAt: 1 }).lean(),
+      Blog.find({ published: { $ne: false }, slug: { $nin: [null, ''] } }).sort({ publishedAt: -1, createdAt: -1 }).lean(),
     ]);
 
     const categoryById = new Map(categories.map((c) => [String(c._id), c]));
@@ -64,6 +66,7 @@ router.get('/sitemap.xml', async (req, res) => {
       { path: '/services', changefreq: 'monthly', priority: '0.6' },
       { path: '/certifications', changefreq: 'monthly', priority: '0.6' },
       { path: '/products', changefreq: 'weekly', priority: '0.8' },
+      { path: '/blog', changefreq: 'weekly', priority: '0.7' },
       { path: '/contact', changefreq: 'monthly', priority: '0.5' },
       { path: '/privacy', changefreq: 'yearly', priority: '0.3' },
     ];
@@ -121,6 +124,16 @@ router.get('/sitemap.xml', async (req, res) => {
         lastmod: formatDate(prod.updatedAt || prod.createdAt),
         changefreq: 'weekly',
         priority: '0.7',
+      });
+    });
+
+    // Blog posts
+    blogs.forEach((post) => {
+      urls.push({
+        loc: `${baseUrl}/blog/${post.slug}`,
+        lastmod: formatDate(post.updatedAt || post.createdAt),
+        changefreq: 'monthly',
+        priority: '0.6',
       });
     });
 
